@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BGM } from './bgm.js';
 
 // ============================================================
 // 基础场景
@@ -506,6 +507,8 @@ const _shoulder = new THREE.Vector3();
 const _handTarget = new THREE.Vector3();
 const _hip = new THREE.Vector3();
 const _footTarget = new THREE.Vector3();
+const _pedalL = new THREE.Vector3();
+const _pedalR = new THREE.Vector3();
 const _joint = new THREE.Vector3();
 
 // 把 rider 空间坐标原地转到 monkeyRoot 局部空间（monkeyRoot 只有平移）
@@ -522,17 +525,80 @@ if (DEBUG) {
 }
 
 // ============================================================
+// BGM 控制
+// ============================================================
+const bgm = new BGM({ tempo: 138 });
+const bgmBtn = document.getElementById('bgm-btn');
+
+function syncBgmButton(playing) {
+  if (!bgmBtn) return;
+  bgmBtn.textContent = playing ? '🔊 关闭 BGM' : '🎵 播放 BGM';
+  bgmBtn.classList.toggle('playing', playing);
+}
+bgm.onStateChange = syncBgmButton;
+syncBgmButton(false);
+
+if (bgmBtn) {
+  bgmBtn.addEventListener('click', async () => {
+    if (bgm.playing) {
+      bgm.userDisabled = true;
+      bgm.stop();
+      syncBgmButton(false);
+    } else {
+      bgm.userDisabled = false;
+      const ok = await bgm.start();
+      syncBgmButton(!!ok);
+    }
+  });
+}
+
+// ---- 默认播放 ----
+// 浏览器要求用户手势才能出声，所以：先尝试自动起播；
+// 被拦的话，第一次交互（点击/按键/滚轮/触摸）时立刻接上。
+async function tryAutoplay() {
+  if (QS.get('bgm') === '0') return;
+  const ok = await bgm.start();
+  syncBgmButton(!!ok);
+}
+tryAutoplay();
+
+const KICK_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
+let kicked = false;
+function kickBgm(e) {
+  // 点在音乐按钮上时交给按钮自己处理，别抢
+  if (e && e.target && e.target.closest && e.target.closest('#bgm-btn')) return;
+  if (kicked) return;
+  kicked = true;
+  KICK_EVENTS.forEach(ev => window.removeEventListener(ev, kickBgm));
+  // 用户主动关掉后，不会因为其他手势被重新打开
+  if (bgm.playing || bgm.userDisabled) return;
+  bgm.start().then(ok => syncBgmButton(!!ok)).catch(() => {});
+}
+KICK_EVENTS.forEach(ev => window.addEventListener(ev, kickBgm, { passive: true }));
+
+// ============================================================
 // 动画
 // ============================================================
 let paused = false;
 window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (k === 'p') paused = !paused;
+  if (k === 'm') {
+    if (bgm.playing) {
+      bgm.userDisabled = true;
+      bgm.stop();
+      syncBgmButton(false);
+    } else {
+      bgm.userDisabled = false;
+      bgm.start().then(ok => syncBgmButton(!!ok));
+    }
+  }
 });
 
 const clock = new THREE.Clock();
 const SPEED = 4.2;         // m/s
-const CADENCE = 1.5;       // 踏频（圈/秒）
+// 踏频 = BPM/60/2（每拍踩半圈），和 BGM 的 138 BPM 对上，看起来更带感
+const CADENCE = 138 / 60 / 2;
 let t = 0;
 // ?t=14.2 冻结在指定时刻，方便逐帧核对
 const freezeT = QS.has('t') ? parseFloat(QS.get('t')) : null;
@@ -577,10 +643,14 @@ function animate() {
         .add(_joint);
       const hud = document.getElementById('hud');
       if (hud) {
-        hud.innerHTML = `target ${_handTarget.toArray().map(n => n.toFixed(2)).join(',')}<br>` +
-          `joint  ${_joint.toArray().map(n => n.toFixed(2)).join(',')}<br>` +
+        hud.innerHTML = `t=${t.toFixed(2)} crankAngle=${crankAngle.toFixed(2)}<br>` +
+          `rot.z=${crank.rotation.z.toFixed(2)}<br>` +
+          `pedalL ${_pedalL.toArray().map(n => n.toFixed(2)).join(',')}<br>` +
+          `pedalR ${_pedalR.toArray().map(n => n.toFixed(2)).join(',')}<br>` +
+          `target ${_handTarget.toArray().map(n => n.toFixed(2)).join(',')}<br>` +
           `tip    ${tip.toArray().map(n => n.toFixed(2)).join(',')}<br>` +
-          `err    ${tip.distanceTo(_handTarget).toFixed(3)}`;
+          `err    ${tip.distanceTo(_handTarget).toFixed(3)}` +
+          `<br>bgm playing=${bgm.playing} step=${bgm.step} ctx=${bgm.ctx ? bgm.ctx.state : 'null'}`;
       }
     }
   }
@@ -591,6 +661,7 @@ function animate() {
     // 踏板位置：五通 + 曲柄绕 Z 轴旋转后的偏移
     const px = BIKE.bb.x - s * Math.sin(crankAngle) * BIKE.crankR;
     const py = BIKE.bb.y + s * Math.cos(crankAngle) * BIKE.crankR;
+    (s > 0 ? _pedalL : _pedalR).set(px, py, s * 0.13);
     _footTarget.set(px, py + 0.04, s * 0.13);
     riderToMonkey(_footTarget);
 

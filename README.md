@@ -28,6 +28,23 @@ ES module + importmap 不能直接 `file://` 打开，需要一个本地 http �
 | 鼠标拖拽 | 旋转视角 |
 | 滚轮 | 缩放 |
 | `P` | 暂停 / 继续动画 |
+| `M` 或左上角按钮 | 播放 / 关闭 BGM |
+
+## BGM（程序化合成，无音频文件）
+
+`src/bgm.js` 用 Web Audio API 现场合成一段 8 小节循环的马戏团/卡通配乐：
+
+- **旋律**：方波 + 高八度三角波叠加（8-bit 亮感）
+- **低音**：三角波 oom-pah（每拍根音，反拍五度）
+- **踩镲**：白噪声 + 7kHz 高通 + 极短包络
+- **boing**：每 4 小节来一次 520→160Hz 的下滑音
+- **简易混响**：延迟 + 反馈 + 湿声混合
+
+节拍用 lookahead scheduler（25ms 轮询、120ms 预排）保证不受 `setInterval` 抖动影响。
+踏频 `CADENCE = BPM/60/2`，所以每拍正好踩半圈，脚和鼓点是对上的。
+
+> 浏览器策略要求用户手势后才能出声，所以默认不自动播，点按钮或按 `M` 才开始。
+> `?bgm=1` 可以在放宽自动播放策略的环境里直接起播（测试用）。
 
 ## 画面里有什么
 
@@ -61,7 +78,11 @@ twoBoneIK(shoulder, grip, L_UPPER, L_FORE, ARM_BEND, outJoint)
 接触点速度 = v_center + ω × r_contact = v + ωR = 0  ⇒  ω = −v/R
 ```
 
-`SPEED=4.2`、`R=0.62` 就是这个公式直接算出来的。
+**链条传动的牙盘和飞轮必须同向**，所以 `crank.rotation.z` 也是负向。
+写成正向的话车轮往前滚、脚踏却在倒着蹬，一眼就看出来。
+
+`BIKE.R` 是**轮胎外缘**半径（torus 半径 = `R - tireTube`，外缘刚好 = `R`），
+整车抬到 `rider.position.y = BIKE.roadTop`，这样轮底正好压在路面顶，不会陷进去。
 
 ### 3. 层级旋转的坐标系陷阱
 
@@ -99,7 +120,8 @@ q_local = q_parent⁻¹ · q_world
 
 ```text
 ?dist=5&theta=0.72&phi=1.26    # 直接指定相机距离/方位/俯仰
-?debug=1                        # 显示 IK 目标点（红=手，绿=肘）和误差数值
+?t=14.25                        # 冻结在指定时刻（逐帧核对动画用）
+?debug=1                        # 显示 IK 目标点（红=手，绿=肘）+ 踏板/误差数据
 ```
 
 `err` 应该恒为 `0.000`，如果不是就说明 IK 断了。
@@ -109,6 +131,7 @@ q_local = q_parent⁻¹ · q_world
 ```
 index.html      页面 + importmap + HUD
 src/main.js     全部逻辑（场景 / 自行车 / 猴子 / IK / 动画）
+src/bgm.js      Web Audio 程序化 BGM
 start.sh        本地静态服务器
 preview.png     截图
 ```
