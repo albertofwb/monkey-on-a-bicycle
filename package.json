@@ -1,0 +1,14 @@
+{
+  "name": "monkey-on-a-bicycle",
+  "version": "1.0.0",
+  "description": "程序化建模的「猴子骑自行车」three.js 循环动画",
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 5173"
+  },
+  "keywords": ["three.js", "3d", "procedural", "animation"],
+  "license": "MIT",
+  "dependencies": {
+    "three": "^0.170.0"
+  }
+}

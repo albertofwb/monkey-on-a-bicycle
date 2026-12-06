@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Monkey Riding a Bicycle · three.js</title>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #bfe3ff; }
+  canvas { display: block; }
+  #hud {
+    position: fixed; left: 16px; bottom: 14px; z-index: 10;
+    font-family: "Segoe UI", system-ui, sans-serif;
+    color: #23405a; background: rgba(255,255,255,.72);
+    padding: 8px 14px; border-radius: 12px; font-size: 13px; line-height: 1.6;
+    user-select: none; backdrop-filter: blur(4px);
+  }
+  #hud b { color: #0f6bbd; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./node_modules/three/build/three.module.js" } }
+</script>
+</head>
+<body>
+<div id="hud">🐒🚲 <b>Monkey on a Bicycle</b><br>拖拽旋转 · 滚轮缩放 · <b>P</b> 暂停动画</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
